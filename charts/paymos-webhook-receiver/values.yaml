@@ -1,0 +1,106 @@
+# Default values for paymos-webhook-receiver.
+# Never place plaintext Paymos secrets (whsec_*, sk_*, pk_*, rk_*) in values.yaml.
+# Create the referenced Kubernetes Secret using:
+#   helm paymos rotate-manifest --name paymos-webhook-secret --secret-file ./webhook.secret --out secret.yaml
+
+replicaCount: 1
+
+image:
+  repository: quay.io/paymoslabs/paymos-webhook-operator
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion ("1.0.0").
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automountServiceAccountToken: true
+  annotations: {}
+  name: ""
+
+rbac:
+  create: true
+  # Set to true only when watching PaymosWebhookEndpoint resources across all namespaces.
+  clusterWide: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop:
+      - ALL
+
+ports:
+  metrics: 8080
+  health: 8081
+  verify: 8082
+
+service:
+  type: ClusterIP
+  verifyPort: 8082
+  metricsPort: 8080
+
+operator:
+  # Leave empty to watch only the release namespace (or all namespaces when rbac.clusterWide is true).
+  watchNamespace: ""
+  resyncPeriod: "15s"
+  verifyEndpointEnabled: true
+
+paymos:
+  # Single shared Paymos Merchant API host for both Production and Sandbox.
+  apiBaseUrl: "https://api.paymos.io"
+
+webhookEndpoint:
+  enabled: true
+  # Leave empty to default to the chart fullname.
+  name: ""
+  secretRef:
+    # Existing Kubernetes Secret in the same namespace (never cross-namespace).
+    name: "paymos-webhook-secret"
+    secretKey: "webhook-secret"
+    previousSecretKey: "previous-webhook-secret"
+  maxAgeSeconds: 300
+  maxFutureSkewSeconds: 300
+  # Strict 1 MiB maximum webhook body cap.
+  maxBodyBytes: 1048576
+  verifyEndpointEnabled: true
+  allowedEventTypes:
+    - invoice.paid
+    - invoice.paid_over
+    - invoice.expired
+    - withdrawal.completed
+    - payment_channel.deposit.confirmed
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 128Mi
+  requests:
+    cpu: 25m
+    memory: 32Mi
+
+networkPolicy:
+  enabled: true
+  ingressFromNamespaceSelector: {}
+  ingressFromPodSelector: {}
+  allowEgressToKubeAPI: true
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

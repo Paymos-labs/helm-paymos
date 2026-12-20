@@ -1,0 +1,31 @@
+{{- if .Values.webhookEndpoint.enabled -}}
+{{- $secretKey := .Values.webhookEndpoint.secretRef.secretKey | default "webhook-secret" -}}
+{{- $prevKey := .Values.webhookEndpoint.secretRef.previousSecretKey | default "" -}}
+{{- if and $prevKey (eq $secretKey $prevKey) -}}
+{{- fail "webhookEndpoint.secretRef.secretKey and webhookEndpoint.secretRef.previousSecretKey must be distinct" -}}
+{{- end -}}
+apiVersion: payments.paymos.io/v1alpha1
+kind: PaymosWebhookEndpoint
+metadata:
+  name: {{ .Values.webhookEndpoint.name | default (include "paymos-webhook-receiver.fullname" .) | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "paymos-webhook-receiver.labels" . | nindent 4 }}
+spec:
+  secretRef:
+    name: {{ .Values.webhookEndpoint.secretRef.name | quote }}
+    secretKey: {{ $secretKey | quote }}
+    {{- if $prevKey }}
+    previousSecretKey: {{ $prevKey | quote }}
+    {{- end }}
+  maxAgeSeconds: {{ .Values.webhookEndpoint.maxAgeSeconds | int64 }}
+  maxFutureSkewSeconds: {{ .Values.webhookEndpoint.maxFutureSkewSeconds | int64 }}
+  maxBodyBytes: {{ .Values.webhookEndpoint.maxBodyBytes | int64 }}
+  verifyEndpointEnabled: {{ .Values.webhookEndpoint.verifyEndpointEnabled }}
+  {{- with .Values.webhookEndpoint.allowedEventTypes }}
+  allowedEventTypes:
+    {{- range . }}
+    - {{ . | quote }}
+    {{- end }}
+  {{- end }}
+{{- end }}

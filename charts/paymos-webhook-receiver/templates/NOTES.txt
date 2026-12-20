@@ -1,0 +1,24 @@
+Paymos Webhook Receiver has been deployed to namespace {{ .Release.Namespace }}.
+
+1. Create or rotate the referenced Kubernetes Secret ({{ .Values.webhookEndpoint.secretRef.name }})
+   without placing raw secrets in Helm values:
+
+   helm paymos rotate-manifest \
+     --name {{ .Values.webhookEndpoint.secretRef.name }} \
+     --namespace {{ .Release.Namespace }} \
+     --secret-file ./webhook.secret \
+     --out ./paymos-webhook-secret.yaml
+   kubectl apply -f ./paymos-webhook-secret.yaml
+
+2. Verify the PaymosWebhookEndpoint reconciliation status:
+
+   kubectl get paymoswebhookendpoints -n {{ .Release.Namespace }}
+
+3. Test Paymos X-Webhook-Signature verification offline with the Helm plugin:
+
+   helm paymos verify-webhook \
+     --secret-file ./webhook.secret \
+     --signature "t=<unix>,v1=<64-lower-hex>" \
+     --body-file ./payload.json
+
+Documentation: https://paymos.io/docs/webhooks/verify

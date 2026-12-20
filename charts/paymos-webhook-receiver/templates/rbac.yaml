@@ -1,0 +1,96 @@
+{{- if .Values.rbac.create -}}
+{{- if and (not .Values.rbac.clusterWide) .Values.operator.watchNamespace (ne .Values.operator.watchNamespace .Release.Namespace) -}}
+{{- fail (printf "operator.watchNamespace (%s) cannot differ from release namespace (%s) when rbac.create=true and rbac.clusterWide=false" .Values.operator.watchNamespace .Release.Namespace) -}}
+{{- end -}}
+{{- if .Values.rbac.clusterWide }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "paymos-webhook-receiver.fullname" . | quote }}
+  labels:
+    {{- include "paymos-webhook-receiver.labels" . | nindent 4 }}
+rules:
+  - apiGroups:
+      - payments.paymos.io
+    resources:
+      - paymoswebhookendpoints
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - payments.paymos.io
+    resources:
+      - paymoswebhookendpoints/status
+    verbs:
+      - get
+      - update
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "paymos-webhook-receiver.fullname" . | quote }}
+  labels:
+    {{- include "paymos-webhook-receiver.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "paymos-webhook-receiver.fullname" . | quote }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "paymos-webhook-receiver.serviceAccountName" . | quote }}
+    namespace: {{ .Release.Namespace | quote }}
+{{- else }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "paymos-webhook-receiver.fullname" . | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "paymos-webhook-receiver.labels" . | nindent 4 }}
+rules:
+  - apiGroups:
+      - payments.paymos.io
+    resources:
+      - paymoswebhookendpoints
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - payments.paymos.io
+    resources:
+      - paymoswebhookendpoints/status
+    verbs:
+      - get
+      - update
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "paymos-webhook-receiver.fullname" . | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "paymos-webhook-receiver.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "paymos-webhook-receiver.fullname" . | quote }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "paymos-webhook-receiver.serviceAccountName" . | quote }}
+    namespace: {{ .Release.Namespace | quote }}
+{{- end }}
+{{- end }}

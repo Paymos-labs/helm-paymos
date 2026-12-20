@@ -1,0 +1,21 @@
+apiVersion: v2
+name: paymos-webhook-receiver
+description: Hardened Kubernetes deployment for Paymos X-Webhook-Signature verification and PaymosWebhookEndpoint resources
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.25.0-0"
+home: https://paymos.io/docs/webhooks/verify
+sources:
+  - https://github.com/Paymos-labs/helm-paymos
+keywords:
+  - paymos
+  - webhooks
+  - crypto
+  - payments
+  - hmac
+  - kubernetes
+maintainers:
+  - name: Paymos Labs
+    email: support@paymos.io
+    url: https://paymos.io

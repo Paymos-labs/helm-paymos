@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "paymos-webhook-receiver.fullname" . | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "paymos-webhook-receiver.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount | int64 }}
+  selector:
+    matchLabels:
+      {{- include "paymos-webhook-receiver.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "paymos-webhook-receiver.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "paymos-webhook-receiver.serviceAccountName" . | quote }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: paymos-webhook-receiver
+          image: {{ printf "%s:%s" .Values.image.repository (.Values.image.tag | default .Chart.AppVersion) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
+          args:
+            - {{ printf "--health-probe-bind-address=:%d" (int .Values.ports.health) | quote }}
+            - {{ printf "--metrics-bind-address=:%d" (int .Values.ports.metrics) | quote }}
+            {{- if .Values.operator.verifyEndpointEnabled }}
+            - {{ printf "--verify-bind-address=:%d" (int .Values.ports.verify) | quote }}
+            {{- else }}
+            - "--verify-bind-address=disabled"
+            {{- end }}
+            - {{ printf "--resync-period=%s" .Values.operator.resyncPeriod | quote }}
+          env:
+            - name: OPERATOR_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            {{- if .Values.operator.watchNamespace }}
+            - name: WATCH_NAMESPACE
+              value: {{ .Values.operator.watchNamespace | quote }}
+            {{- else if not .Values.rbac.clusterWide }}
+            - name: WATCH_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            {{- end }}
+            - name: PAYMOS_API_BASE_URL
+              value: {{ .Values.paymos.apiBaseUrl | quote }}
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.ports.metrics | int64 }}
+              protocol: TCP
+            - name: health
+              containerPort: {{ .Values.ports.health | int64 }}
+              protocol: TCP
+            {{- if .Values.operator.verifyEndpointEnabled }}
+            - name: verify
+              containerPort: {{ .Values.ports.verify | int64 }}
+              protocol: TCP
+            {{- end }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 20
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

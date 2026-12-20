@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-go:
+    name: Go ${{ matrix.go }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ["1.23", "1.24"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go ${{ matrix.go }}
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: true
+
+      - name: Verify Go modules
+        run: go mod verify
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run race-enabled test suite (2x)
+        run: go test -race -count=2 -v ./...
+
+      - name: Build static plugin binary
+        run: CGO_ENABLED=0 go build -trimpath -o bin/helm-paymos ./cmd/helm-paymos
+
+      - name: Smoke-test built binary
+        run: |
+          ./bin/helm-paymos version
+          ./bin/helm-paymos scaffold --kind all | ./bin/helm-paymos lint -
+
+  lint-shell-and-chart:
+    name: ShellCheck & Helm Chart Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run ShellCheck on install-binary.sh
+        run: shellcheck -S style scripts/install-binary.sh
+
+      - name: Setup Go 1.24
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+
+      - name: Build helm-paymos binary
+        run: CGO_ENABLED=0 go build -trimpath -o bin/helm-paymos ./cmd/helm-paymos
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.2
+
+      - name: Lint companion Helm chart (strict)
+        run: helm lint --strict charts/paymos-webhook-receiver
+
+      - name: Audit rendered Helm manifests with helm-paymos lint
+        run: |
+          helm template paymos-release charts/paymos-webhook-receiver | ./bin/helm-paymos lint -
+          helm template paymos-release charts/paymos-webhook-receiver \
+            --set replicaCount=2 \
+            --set podDisruptionBudget.enabled=true \
+            --set rbac.clusterWide=true \
+            | ./bin/helm-paymos lint -
+          ./bin/helm-paymos lint charts/paymos-webhook-receiver/values.yaml

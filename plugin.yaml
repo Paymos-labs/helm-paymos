@@ -1,0 +1,13 @@
+name: "paymos"
+version: "1.0.0"
+usage: "Verify Paymos webhooks, lint Helm manifests, and manage PaymosWebhookEndpoint resources"
+description: |-
+  Official Helm v3/v4 CLI plugin for Paymos (https://paymos.io/docs/webhooks/verify).
+  Provides offline constant-time X-Webhook-Signature verification, Helm manifest
+  and values.yaml security auditing, PaymosWebhookEndpoint scaffolding, and
+  dual-secret Kubernetes Secret rotation manifests.
+ignoreFlags: false
+command: "$HELM_PLUGIN_DIR/bin/helm-paymos"
+hooks:
+  install: 'cd "$HELM_PLUGIN_DIR" && ./scripts/install-binary.sh'
+  update: 'cd "$HELM_PLUGIN_DIR" && ./scripts/install-binary.sh'

@@ -1,0 +1,7 @@
+bin/
+*.exe
+*.out
+*.test
+*.secret
+coverage.txt
+.DS_Store

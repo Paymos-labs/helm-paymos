@@ -1,0 +1,17 @@
+{{- if .Values.podDisruptionBudget.enabled -}}
+{{- if ge (int .Values.podDisruptionBudget.minAvailable) (int .Values.replicaCount) -}}
+{{- fail (printf "podDisruptionBudget.minAvailable (%d) must be strictly less than replicaCount (%d)" (int .Values.podDisruptionBudget.minAvailable) (int .Values.replicaCount)) -}}
+{{- end -}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "paymos-webhook-receiver.fullname" . | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "paymos-webhook-receiver.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable | int64 }}
+  selector:
+    matchLabels:
+      {{- include "paymos-webhook-receiver.selectorLabels" . | nindent 6 }}
+{{- end }}
