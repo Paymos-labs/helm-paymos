@@ -16,7 +16,7 @@ import (
 	"github.com/Paymos-labs/helm-paymos/internal/paymos"
 )
 
-const expectedContractLFSHA256 = "62d36acaef7026c1147fc65a0cc2e4ed6a407180c40c17141e6cda349de5d211"
+const expectedContractLFSHA256 = "d1f162106fe7583f1843b197f37bc652bc36513d619b1eafef6dc38f5a7bf975"
 
 type contractFile struct {
 	Schema  int    `json:"schema"`
